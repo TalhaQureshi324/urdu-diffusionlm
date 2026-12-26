@@ -1,7 +1,13 @@
-"""Causal multi-head self-attention for Urdu MiniGPT (Member 2).
+"""Multi-head self-attention for the Urdu language models (Member 2).
 
 Built only from nn.Linear, nn.Dropout, matmul and softmax. No built-in
 attention or Transformer modules are used.
+
+CausalSelfAttention is the Assignment 3 decoder attention: a lower
+triangular mask hides future keys. BidirectionalSelfAttention (requirement
+3.1) is the diffusion denoiser's attention: the causal restriction is
+removed so every position can see both directions, while an optional
+[B, T] key padding mask still hides padded positions in both classes.
 
 Shapes (B = batch, T = sequence length, D = d_model, H = n_heads, hd = D / H):
 
@@ -98,11 +104,34 @@ class CausalSelfAttention(nn.Module):
         allowed = self.causal_mask[:, :, :T, :T]
         return scores.masked_fill(~allowed, float("-inf"))
 
-    def forward(self, x, return_attn=False):
+    def apply_key_padding_mask(self, scores, attn_padding_mask):
+        """Set scores at padded key positions to -inf so softmax gives exactly 0.
+
+        attn_padding_mask: [B, T] bool tensor, True at padded positions, or
+        None. Only keys are masked, so every query row still sees at least
+        the non-padded tokens of its sequence (each sequence must have at
+        least one visible token).
+        """
+        if attn_padding_mask is None:
+            return scores
+        if attn_padding_mask.dim() != 2 or attn_padding_mask.shape[1] != scores.size(-1):
+            raise ValueError(
+                f"attn_padding_mask must be [B, T] with T={scores.size(-1)}, "
+                f"got {tuple(attn_padding_mask.shape)}"
+            )
+        return scores.masked_fill(attn_padding_mask[:, None, None, :].to(scores.device), float("-inf"))
+
+    def mask_scores(self, scores, attn_padding_mask):
+        """Combine the causal restriction with any key padding mask."""
+        scores = self.apply_causal_mask(scores)
+        return self.apply_key_padding_mask(scores, attn_padding_mask)
+
+    def forward(self, x, return_attn=False, attn_padding_mask=None):
         """x: [B, T, D] -> [B, T, D].
 
         If return_attn is True, also returns the attention weights
         [B, H, T, T] (softmax output, before attention dropout).
+        attn_padding_mask optionally hides padded key positions.
         """
         if x.dim() != 3 or x.size(-1) != self.d_model:
             raise ValueError(f"expected input [B, T, {self.d_model}], got {tuple(x.shape)}")
@@ -117,13 +146,13 @@ class CausalSelfAttention(nn.Module):
         k = self.split_heads(self.k_proj(x))  # [B, H, T, hd]
         v = self.split_heads(self.v_proj(x))  # [B, H, T, hd]
 
-        scores = self.apply_causal_mask(self.attention_scores(q, k))  # [B, H, T, T]
+        scores = self.mask_scores(self.attention_scores(q, k), attn_padding_mask)  # [B, H, T, T]
         weights = torch.softmax(scores, dim=-1)  # normalise over key positions
         if self.save_attn:
             self.last_attn = weights.detach()
 
         # Dropout comes after softmax: masked weights are already exactly 0
-        # and dropout can only zero more of them, never un-mask a future key.
+        # and dropout can only zero more of them, never un-mask a hidden key.
         heads = self.attn_dropout(weights) @ v  # [B, H, T, hd]
         out = self.resid_dropout(self.out_proj(self.merge_heads(heads)))  # [B, T, D]
 
@@ -136,3 +165,19 @@ class CausalSelfAttention(nn.Module):
             f"d_model={self.d_model}, n_heads={self.n_heads}, "
             f"head_dim={self.head_dim}, context_length={self.context_length}"
         )
+
+
+class BidirectionalSelfAttention(CausalSelfAttention):
+    """Assignment 3 attention with the causal restriction removed (req. 3.1).
+
+    The projections, head splitting, scaling and dropout are inherited from
+    CausalSelfAttention; only the masking differs: every query may attend to
+    every visible key in both directions, while padded positions stay
+    hidden through the same key padding mask. The diffusion denoiser needs
+    this because a masked position must gather context from tokens on both
+    of its sides. The inherited causal mask buffer is simply never applied.
+    """
+
+    def mask_scores(self, scores, attn_padding_mask):
+        """No causal restriction; keep only the padding mask."""
+        return self.apply_key_padding_mask(scores, attn_padding_mask)

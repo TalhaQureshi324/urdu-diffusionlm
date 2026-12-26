@@ -20,7 +20,7 @@ Transformer → vocabulary logits → iterative reconstruction.
 | `corpus.py` | Corpus reading + Unicode normalization (Assignment 3) |
 | `tokenizer.py` | SentencePiece BPE tokenizer (Assignment 3) + dedicated `[MASK]` token at ID 2000 (Assignment 4, req. 1.1) |
 | `prepare_data.py` | Encode all splits to token ID arrays |
-| `attention.py` | Multi-head self-attention (causal baseline, extended for diffusion) |
+| `attention.py` | Multi-head self-attention: causal (A3 baseline) + bidirectional with padding masks (Assignment 4, req. 3.1) |
 | `gpt_model.py`, `gpt_train.py` | Assignment 3 MiniGPT baseline (kept for comparison) |
 | `sequences.py` | Fixed-length windows with unshifted targets + corruption eligibility (Assignment 4, req. 1.2) |
 | `corruption.py` | Forward diffusion: independent random masking, per-sequence timesteps (Assignment 4, req. 2.1) |
