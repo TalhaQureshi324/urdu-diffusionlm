@@ -1,0 +1,44 @@
+{
+  "vocab_size": 2000,
+  "eos_id": 1,
+  "unk_id": 0,
+  "tokenizer_sha256": "76c2e1819ec3472f2f7eef58e042f24c8058f3921d8cb0708df51ff6f32f752b",
+  "splits": {
+    "train": {
+      "documents": 547,
+      "tokens_including_eos": 267169,
+      "tokens_excluding_eos": 266622,
+      "unknown_tokens": 0,
+      "document_tokens_excluding_eos": {
+        "min": 13,
+        "mean": 487.43,
+        "median": 269.0,
+        "max": 8890
+      }
+    },
+    "val": {
+      "documents": 81,
+      "tokens_including_eos": 33976,
+      "tokens_excluding_eos": 33895,
+      "unknown_tokens": 6,
+      "document_tokens_excluding_eos": {
+        "min": 17,
+        "mean": 418.46,
+        "median": 221.0,
+        "max": 2724
+      }
+    },
+    "test": {
+      "documents": 70,
+      "tokens_including_eos": 34763,
+      "tokens_excluding_eos": 34693,
+      "unknown_tokens": 0,
+      "document_tokens_excluding_eos": {
+        "min": 16,
+        "mean": 495.61,
+        "median": 291.5,
+        "max": 3812
+      }
+    }
+  }
+}

@@ -1,0 +1,17 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+
+# Checkpoints stay out of Git; they are shared through Google Drive links in
+# README.md. runs/<run>/metrics.csv and run_config.json remain committable.
+*.pt
+
+# Derived token arrays are regenerated with `python prepare_data.py`.
+artifacts/data/*.npy
+
+# OS noise
+.DS_Store
+Thumbs.db
