@@ -23,6 +23,7 @@ Transformer → vocabulary logits → iterative reconstruction.
 | `attention.py` | Multi-head self-attention (causal baseline, extended for diffusion) |
 | `gpt_model.py`, `gpt_train.py` | Assignment 3 MiniGPT baseline (kept for comparison) |
 | `sequences.py` | Fixed-length windows with unshifted targets + corruption eligibility (Assignment 4, req. 1.2) |
+| `corruption.py` | Forward diffusion: independent random masking, per-sequence timesteps (Assignment 4, req. 2.1) |
 | `scripts/` | Demonstration and verification scripts |
 | `experiments/` | Controlled experiments (7.1–7.5) and comparative metrics |
 | `challenges/` | Urdu generation challenges (unconditional, infilling, backward, constrained, poetry) |

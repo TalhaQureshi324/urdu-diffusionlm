@@ -19,6 +19,7 @@ import torch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from corruption import corrupt
 from prepare_data import DATA_DIR
 from sequences import eligibility, fixed_windows, protected_ids, sample_windows
 from tokenizer import UrduTokenizer
@@ -30,22 +31,18 @@ PREVIEW_FRACTION = 0.3
 SEED = 42
 
 
-def preview_mask(windows: torch.Tensor, tokenizer: UrduTokenizer, fraction: float) -> torch.Tensor:
-    """Bernoulli corruption preview over eligible positions only."""
-    generator = torch.Generator().manual_seed(SEED)
-    draw = torch.rand(windows.shape, generator=generator)
-    return (draw < fraction) & eligibility(windows, tokenizer)
-
-
 def main() -> None:
     tokenizer = UrduTokenizer.load(TOKENIZER_PATH)
     print(f"protected IDs (never corrupted): {sorted(protected_ids(tokenizer))}")
 
     # --- Sentence-level demonstration -------------------------------------
     ids = tokenizer.encode(DEMO_SENTENCE)
+    generator = torch.Generator().manual_seed(SEED)
+    corrupted_seq, _, mask = corrupt(
+        torch.tensor(ids).unsqueeze(0), PREVIEW_FRACTION, tokenizer, generator
+    )
+    corrupted = corrupted_seq[0].tolist()
     corruptible = eligibility(torch.tensor(ids), tokenizer)
-    preview = preview_mask(torch.tensor(ids).unsqueeze(0), tokenizer, PREVIEW_FRACTION)[0]
-    corrupted = [tokenizer.mask_id if p else i for i, p in zip(ids, preview.tolist())]
     print("\n--- sentence ---")
     print(f"sentence   : {DEMO_SENTENCE}")
     print(f"pieces     : {tokenizer.pieces(ids)}")
