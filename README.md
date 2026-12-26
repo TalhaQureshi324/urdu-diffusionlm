@@ -25,6 +25,7 @@ Transformer → vocabulary logits → iterative reconstruction.
 | `sequences.py` | Fixed-length windows with unshifted targets + corruption eligibility (Assignment 4, req. 1.2) |
 | `corruption.py` | Forward diffusion: independent random masking, per-sequence timesteps (Assignment 4, req. 2.1) |
 | `schedules.py` | Linear and cosine masking schedules m(t) (Assignment 4, req. 2.2) |
+| `diffusion_model.py` | Diffusion Transformer: config + learned timestep embedding (req. 3.2), full assembly (req. 3.3–3.4) |
 | `scripts/` | Demonstration and verification scripts |
 | `experiments/` | Controlled experiments (7.1–7.5) and comparative metrics |
 | `challenges/` | Urdu generation challenges (unconditional, infilling, backward, constrained, poetry) |
