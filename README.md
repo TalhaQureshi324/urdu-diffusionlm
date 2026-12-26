@@ -18,7 +18,7 @@ Transformer → vocabulary logits → iterative reconstruction.
 | --- | --- |
 | `Urdu_MiniGPT_Dataset/` | Course-provided poetry/prose corpus, train/val/test splits (unchanged) |
 | `corpus.py` | Corpus reading + Unicode normalization (Assignment 3) |
-| `tokenizer.py` | SentencePiece BPE tokenizer (Assignment 3) |
+| `tokenizer.py` | SentencePiece BPE tokenizer (Assignment 3) + dedicated `[MASK]` token at ID 2000 (Assignment 4, req. 1.1) |
 | `prepare_data.py` | Encode all splits to token ID arrays |
 | `attention.py` | Multi-head self-attention (causal baseline, extended for diffusion) |
 | `gpt_model.py`, `gpt_train.py` | Assignment 3 MiniGPT baseline (kept for comparison) |

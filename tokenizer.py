@@ -1,7 +1,16 @@
-"""Fit and load the assignment's SentencePiece BPE tokenizer."""
+"""Fit and load the assignment's SentencePiece BPE tokenizer.
+
+Assignment 4 extension: the diffusion model needs a dedicated [MASK] token.
+A trained SentencePiece proto is immutable, so [MASK] is appended after the
+fitted vocabulary instead of being added to the model itself: it receives
+ID ``vocab_size`` and every existing token ID stays unchanged (requirement
+1.1). ``save`` writes the model plus a small manifest describing [MASK];
+``load`` restores the same behaviour from disk.
+"""
 
 import argparse
 import io
+import json
 from pathlib import Path
 
 import sentencepiece as spm
@@ -11,19 +20,47 @@ from corpus import DATASET_DIR, normalize_text, read_documents
 
 TOKENIZER_DIR = Path("artifacts/tokenizer")
 VOCAB_SIZE = 2000
+MASK_PIECE = "[MASK]"
+MANIFEST_NAME = "tokenizer_mask.json"
 
 
 class UrduTokenizer:
-    def __init__(self, processor: spm.SentencePieceProcessor):
+    def __init__(self, processor: spm.SentencePieceProcessor, mask_piece: str = MASK_PIECE):
         self._processor = processor
+        self.mask_piece = mask_piece
+        # [MASK] takes the first free ID after the fitted vocabulary, so the
+        # IDs 0..vocab_size-1 used by Assignment 3 are untouched.
+        self.mask_id = processor.get_piece_size()
 
     @classmethod
-    def load(cls, model_path: str | Path) -> "UrduTokenizer":
-        return cls(spm.SentencePieceProcessor(model_file=str(model_path)))
+    def load(cls, model_path: str | Path, mask_piece: str = MASK_PIECE) -> "UrduTokenizer":
+        return cls(spm.SentencePieceProcessor(model_file=str(model_path)), mask_piece)
+
+    def save(self, output_dir: str | Path) -> None:
+        """Save the SentencePiece model plus a manifest describing [MASK]."""
+        output_dir = Path(output_dir)
+        output_dir.mkdir(parents=True, exist_ok=True)
+        (output_dir / "tokenizer.model").write_bytes(
+            self._processor.serialized_model_proto()
+        )
+        manifest = {
+            "mask_piece": self.mask_piece,
+            "mask_id": self.mask_id,
+            "base_vocab_size": self.vocab_size,
+            "extended_vocab_size": self.extended_vocab_size,
+        }
+        with (output_dir / MANIFEST_NAME).open("w", encoding="utf-8") as manifest_file:
+            manifest_file.write(json.dumps(manifest, indent=2) + "\n")
 
     @property
     def vocab_size(self) -> int:
+        """Size of the fitted vocabulary, unchanged by [MASK]."""
         return self._processor.get_piece_size()
+
+    @property
+    def extended_vocab_size(self) -> int:
+        """Fitted vocabulary plus the appended [MASK] token."""
+        return self._processor.get_piece_size() + 1
 
     @property
     def eos_id(self) -> int:
@@ -37,10 +74,17 @@ class UrduTokenizer:
         return self._processor.encode(normalize_text(text), out_type=int)
 
     def decode(self, ids: list[int]) -> str:
-        return self._processor.decode(ids)
+        pieces = [
+            self.mask_piece if i == self.mask_id else self._processor.id_to_piece(i)
+            for i in ids
+        ]
+        return self._processor.decode_pieces(pieces)
 
     def pieces(self, ids: list[int]) -> list[str]:
-        return self._processor.id_to_piece(ids)
+        return [
+            self.mask_piece if i == self.mask_id else self._processor.id_to_piece(i)
+            for i in ids
+        ]
 
 
 def fit_tokenizer(dataset_dir: Path, output_dir: Path) -> None:
