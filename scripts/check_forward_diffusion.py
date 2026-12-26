@@ -22,6 +22,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from corruption import corrupt, sample_timesteps
 from prepare_data import DATA_DIR
+from schedules import mask_prob
 from sequences import eligibility, sample_windows
 from tokenizer import UrduTokenizer
 
@@ -68,18 +69,48 @@ def check_fractions(tokenizer: UrduTokenizer, batch: torch.Tensor, repeats: int 
               f"(mean of {repeats} draws)")
 
 
+def check_schedules(tokenizer: UrduTokenizer, batch: torch.Tensor, repeats: int = 10) -> None:
+    """Requirement 2.3: observed corruption matches m(t) for both schedules and
+    protected tokens survive every draw."""
+    eos_positions = batch == tokenizer.eos_id
+    mask_positions = batch == tokenizer.mask_id
+    eligible_count = eligibility(batch, tokenizer).sum().item()
+    for name in ("linear", "cosine"):
+        for t in (0, 25, 50, 75, 100):
+            m = float(mask_prob(name, t, NUM_TIMESTEPS))
+            masked_total = 0
+            for draw_index in range(repeats):
+                generator = torch.Generator().manual_seed(SEED + draw_index)
+                corrupted, targets, mask = corrupt(batch, m, tokenizer, generator)
+                masked_total += int(mask.sum())
+                assert torch.equal(targets, batch)
+                assert torch.equal(corrupted[eos_positions], batch[eos_positions]), \
+                    "EOS changed during corruption"
+                assert torch.equal(corrupted[mask_positions], batch[mask_positions]), \
+                    "[MASK] position changed during corruption"
+                assert not (mask & (eos_positions | mask_positions)).any()
+            observed = masked_total / (repeats * eligible_count)
+            assert abs(observed - m) < 0.02, (name, t, m, observed)
+            print(f"[4] {name:>6} t={t:>3} | m(t)={m:.3f} | observed={observed:.3f} | "
+                  f"protected tokens intact in all {repeats} draws")
+
+
 def print_demo(tokenizer: UrduTokenizer, batch: torch.Tensor) -> None:
-    """Per-sequence timesteps, per-sequence corruption levels."""
+    """Per-sequence timesteps under the linear schedule: t=0,25,50,75,100."""
+    schedule = "linear"
+    ts = (0, 25, 50, 75, 100)
     generator = torch.Generator().manual_seed(SEED)
-    t = sample_timesteps(batch.size(0), NUM_TIMESTEPS, generator)
-    print(f"[3] sampled timesteps for the batch (T={NUM_TIMESTEPS}): {t.tolist()}")
-    probs = torch.tensor([0.25, 0.5, 0.75, 1.0]).unsqueeze(1)  # [B, 1]
+    print(f"[5] sampled timesteps for the batch (T={NUM_TIMESTEPS}): "
+          f"{sample_timesteps(batch.size(0), NUM_TIMESTEPS, generator).tolist()}")
+    t = torch.tensor(ts, dtype=torch.float64)
+    probs = mask_prob(schedule, t, NUM_TIMESTEPS).unsqueeze(1)  # [B, 1]
     corrupted, _, mask = corrupt(batch, probs, tokenizer, generator)
-    for row in range(batch.size(0)):
+    for row, t_value in enumerate(ts):
         original = tokenizer.decode(batch[row].tolist())
         corrupted_text = tokenizer.decode(corrupted[row].tolist())
         n_masked = int(mask[row].sum())
-        print(f"    seq {row} | p={probs[row, 0].item():.2f} | masked {n_masked:>3}/{batch.size(1)}")
+        print(f"    seq {row} | t={t_value:>3} | m({t_value})="
+              f"{probs[row, 0].item():.2f} | masked {n_masked:>3}/{batch.size(1)}")
         print(f"      original : {original[:70]}")
         print(f"      corrupted: {corrupted_text[:70]}")
 
@@ -87,10 +118,11 @@ def print_demo(tokenizer: UrduTokenizer, batch: torch.Tensor) -> None:
 def main() -> None:
     tokenizer = UrduTokenizer.load(TOKENIZER_PATH)
     train_ids = np.load(DATA_DIR / "train.npy", allow_pickle=False)
-    batch = sample_windows(train_ids, batch_size=4, context_length=128,
+    batch = sample_windows(train_ids, batch_size=5, context_length=128,
                            generator=torch.Generator().manual_seed(SEED))
     check_contract(tokenizer, batch)
     check_fractions(tokenizer, batch)
+    check_schedules(tokenizer, batch)
     print_demo(tokenizer, batch)
     print("all forward-diffusion checks passed")
 
